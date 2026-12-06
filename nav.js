@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -6,7 +6,7 @@ import {
   updateProfile,
   onAuthStateChanged,
   signOut
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
   collection,
@@ -15,10 +15,10 @@ import {
   updateDoc,
   deleteDoc,
   doc
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* =========================================================
-   0. PASTE YOUR FIREBASE CONFIG HERE
+   0. FIREBASE CONFIGURATION
 ========================================================= */
 const firebaseConfig = {
   apiKey: "AIzaSyBIM6S1T_R_BYhzWUtuWUwyWFSV3PLMMQA",
@@ -92,13 +92,10 @@ function triggerAppInstall(platform) {
   modal.classList.remove("hidden");
 }
 
-window.closeInstallModal = () => {
+document.getElementById("installAndroidBtn")?.addEventListener("click", () => triggerAppInstall("android"));
+document.getElementById("installWindowsBtn")?.addEventListener("click", () => triggerAppInstall("windows"));
+document.getElementById("closeModalBtn")?.addEventListener("click", () => {
   document.getElementById("installModal")?.classList.add("hidden");
-};
-
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("installAndroidBtn")?.addEventListener("click", () => triggerAppInstall("android"));
-  document.getElementById("installWindowsBtn")?.addEventListener("click", () => triggerAppInstall("windows"));
 });
 
 /* =========================================================
@@ -106,7 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
 ========================================================= */
 let authMode = "login";
 
-window.switchAuthTab = (mode) => {
+function switchAuthTab(mode) {
   authMode = mode;
   document.getElementById("tabLogin").classList.toggle("active", mode === "login");
   document.getElementById("tabRegister").classList.toggle("active", mode === "register");
@@ -114,7 +111,10 @@ window.switchAuthTab = (mode) => {
   document.getElementById("authSubmitBtn").textContent =
     mode === "login" ? "Sign In to Workspace" : "Create Account & Enter";
   document.getElementById("authError").textContent = "";
-};
+}
+
+document.getElementById("tabLogin")?.addEventListener("click", () => switchAuthTab("login"));
+document.getElementById("tabRegister")?.addEventListener("click", () => switchAuthTab("register"));
 
 function isDemoActive() {
   return sessionStorage.getItem("awel_demo_active") === "true";
@@ -323,10 +323,10 @@ if (document.getElementById("taskForm")) {
           ${task.notes ? `<p class="task-notes-text">${escapeHTML(task.notes)}</p>` : ""}
         </div>
         <div class="task-actions">
-          <button class="icon-btn check" title="Toggle Complete" onclick="toggleTaskComplete('${task.id}')">
+          <button type="button" class="icon-btn check" data-id="${task.id}" title="Toggle Complete">
             ${task.completed ? "↩" : "✓"}
           </button>
-          <button class="icon-btn delete" title="Delete Task" onclick="deleteTask('${task.id}')">
+          <button type="button" class="icon-btn delete" data-id="${task.id}" title="Delete Task">
             ✕
           </button>
         </div>
@@ -339,6 +339,39 @@ if (document.getElementById("taskForm")) {
   function escapeHTML(str) {
     return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
+
+  // Event delegation for task check & delete buttons
+  document.getElementById("taskList").addEventListener("click", async (e) => {
+    const checkBtn = e.target.closest(".icon-btn.check");
+    const deleteBtn = e.target.closest(".icon-btn.delete");
+
+    if (checkBtn) {
+      const id = checkBtn.dataset.id;
+      const target = cachedTasks.find((t) => t.id === id);
+      if (!target) return;
+      target.completed = !target.completed;
+
+      if (isDemoActive()) {
+        syncDemoStorage();
+      } else if (currentUser) {
+        await updateDoc(doc(db, "users", currentUser.uid, "tasks", id), {
+          completed: target.completed
+        });
+      }
+      renderDashboard();
+    }
+
+    if (deleteBtn) {
+      const id = deleteBtn.dataset.id;
+      cachedTasks = cachedTasks.filter((t) => t.id !== id);
+      if (isDemoActive()) {
+        syncDemoStorage();
+      } else if (currentUser) {
+        await deleteDoc(doc(db, "users", currentUser.uid, "tasks", id));
+      }
+      renderDashboard();
+    }
+  });
 
   // Add Task
   document.getElementById("taskForm").addEventListener("submit", async (e) => {
@@ -363,33 +396,6 @@ if (document.getElementById("taskForm")) {
     }
     e.target.reset();
   });
-
-  // Toggle Complete
-  window.toggleTaskComplete = async (id) => {
-    const target = cachedTasks.find((t) => t.id === id);
-    if (!target) return;
-    target.completed = !target.completed;
-
-    if (isDemoActive()) {
-      syncDemoStorage();
-    } else if (currentUser) {
-      await updateDoc(doc(db, "users", currentUser.uid, "tasks", id), {
-        completed: target.completed
-      });
-    }
-    renderDashboard();
-  };
-
-  // Delete Task
-  window.deleteTask = async (id) => {
-    cachedTasks = cachedTasks.filter((t) => t.id !== id);
-    if (isDemoActive()) {
-      syncDemoStorage();
-    } else if (currentUser) {
-      await deleteDoc(doc(db, "users", currentUser.uid, "tasks", id));
-    }
-    renderDashboard();
-  };
 
   document.querySelectorAll(".filter-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
